@@ -1,4 +1,7 @@
-# 有限缓存下的信息保留与自适应增量压缩
+# info-theoretic-caching
+Exploring optimal information retention and adaptive delta compression under limited cache budgets, based on the Courtade–Kumar theorem. A statistical modeling course project.
+
+## 有限缓存下的信息保留与自适应增量压缩
 
 本地仓库保留原始选题稿和三份课程目录。直接提交同目录下的 统计模型课程设计.zip 即可，包内只有三个一级目录。
 

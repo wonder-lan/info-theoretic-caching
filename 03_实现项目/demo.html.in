@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一比特缓存实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;padding:24px 4%;font:17px/1.6 "Noto Sans CJK SC",sans-serif;color:#142f43;background:#fcfcfa}
+h1{font-size:clamp(25px,3vw,40px);margin:8px 0}h2{font-size:23px;margin:16px 0 4px}small,footer{color:#486174}nav{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;background:#edf1f3;color:inherit;padding:6px 19px;border:0;cursor:pointer;border-radius:4px}button[aria-pressed=true]{background:#006e65;color:white}
+button:hover{box-shadow:inset 0 0 0 2px #46aba0}strong{color:#007268}
+table{font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;padding:6px 10px;border-bottom:1px solid #dae2e4}
+td:first-child,th:first-child{text-align:left}th{font-size:15px;font-weight:500;color:#436177}
+tr.pick{background:#ddf3eb;font-weight:700}td.bar{width:22%}i{background:#8ca6b6;height:13px;display:block}.pick i{background:#007268}
+#bits{display:flex;gap:7px;max-width:730px;margin:10px 0}#bits button{padding:5px;flex:1;font:20px/1.4 monospace}#bits span{display:block;font-size:14px}
+p{margin:8px 0}section{overflow:auto}footer{font-size:14px;margin-top:20px;border-top:1px solid #dde3e4;padding:12px 0}#rule{font-variant-numeric:tabular-nums}
+</style>
+<small>统计模型课程项目　/　离线实验结果</small>
+<h1>每条记录只能留一位，存什么？</h1>
+<nav id="tabs"></nav><p id="condition"></p>
+<h2 id="headline" aria-live="polite"></h2><section>
+<table><thead><tr><th>缓存规则</th><th>理论互信息</th><th>理想码长</th><th>实测码长</th><th>总字节</th><th>相对无缓存</th><th>节省率</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<small>互信息和码长均以 bit/条计。实测码长只计有效载荷，总字节另计帧头、填充与规则通知。绿色行表示训练集选出的规则。</small>
+<h2>试试其他摘要规则</h2>
+<p>上行是旧状态，下行是保留的一位。点击任意列切换输出，查看这条规则在 256 种可能中的表现。</p>
+<div id="bits"></div><div id="rule" aria-live="polite"></div>
+<button id="reset">恢复训练选择</button> <button id="invert">全部取反</button> <button id="first">只留第一位</button>
+<footer id="foot"></footer>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id);
+const explain={uniform:"三个旧位独立且等概率。",unequal:"三个旧位独立且等概率，第三位最稳定。",sparse:"三个旧位独立，各有 10% 的概率为 1。",shared:"三个旧位各有 90% 的概率与同一个随机状态一致，给定该状态时条件独立。"};
+let state,mask;
+const num=n=>n.toLocaleString('en-US'), percent=v=>(100*v).toFixed(2)+'%';
+function edit(m){
+ mask=m;
+ el('bits').replaceChildren();
+ for(let x=0;x<8;x++){
+  const b=document.createElement('button'),v=(mask>>x)&1;
+  b.innerHTML='<span>'+x.toString(2).padStart(3,'0')+'</span>'+v;
+  b.setAttribute('aria-pressed',String(!!v)); b.onclick=()=>edit(mask^(1<<x));el('bits').append(b);
+ }
+ const a=state.ranking.find(r=>r[0]===mask), rank=1+state.ranking.filter(r=>r[3]>a[3]+1e-12).length;
+ el('rule').innerHTML='<p><strong>'+a[1]+'</strong>（掩码 '+mask+'）　训练互信息 '+a[2].toFixed(4)+'　理论互信息 '+a[3].toFixed(4)+' bit　理论排名 '+rank+' / 256</p>';
+}
+function load(d){
+ state=d;
+ [...el('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(data[i]===d)));
+ el('condition').textContent=explain[d.scene]+' 翻转率依次为 '+d.noise.map(x=>+(100*x).toFixed(4)+'%').join('、')+'。';
+ const best=d.results.find(r=>r.mask===d.chosen);
+ el('headline').innerHTML='训练选中 <strong>'+d.choice+'</strong>，测试传输量'+(best.gain>=0?'减少':'增加')+' <strong>'+percent(Math.abs(best.gain))+'</strong>，所有方案均无损恢复';
+ const scale=Math.max(.01,...d.results.map(r=>r.gain));
+ el('rows').innerHTML=d.results.map(r=>'<tr class="'+(r===best?'pick':'')+'"><td>'+r.strategy+'</td><td>'+r.information.toFixed(4)+'</td><td>'+r.ideal.toFixed(4)+'</td><td>'+(r.bits/d.count).toFixed(4)+'</td><td>'+num(r.total_bytes)+'</td><td class="bar"><i style="width:'+100*Math.max(0,r.gain)/scale+'%"></i></td><td>'+percent(r.gain)+'</td></tr>').join('');
+ el('foot').textContent='合成数据　训练 '+num(d.train)+' 对，测试 '+num(d.count)+' 对，种子 '+d.seed+' 和 '+(d.seed+1)+'。上表来自实际编码。下方交互查询已计算的真值表，不会改动上表。';
+ edit(d.chosen);
+}
+data.forEach(d=>{const b=document.createElement('button');b.textContent=d.title;b.onclick=()=>load(d);el('tabs').append(b)});
+el('reset').onclick=()=>edit(state.chosen);el('invert').onclick=()=>edit(mask^255);el('first').onclick=()=>edit(240);load(data[0]);
+</script></html>

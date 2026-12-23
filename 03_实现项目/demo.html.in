@@ -1,57 +1,239 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>一比特缓存实验室</title>
-<style>
-*{box-sizing:border-box}body{margin:auto;max-width:1160px;padding:24px 4%;font:17px/1.6 "Noto Sans CJK SC",sans-serif;color:#142f43;background:#fcfcfa}
-h1{font-size:clamp(25px,3vw,40px);margin:8px 0}h2{font-size:23px;margin:16px 0 4px}small,footer{color:#486174}nav{display:flex;gap:6px;flex-wrap:wrap}
-button{font:inherit;background:#edf1f3;color:inherit;padding:6px 19px;border:0;cursor:pointer;border-radius:4px}button[aria-pressed=true]{background:#006e65;color:white}
-button:hover{box-shadow:inset 0 0 0 2px #46aba0}strong{color:#007268}
-table{font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;padding:6px 10px;border-bottom:1px solid #dae2e4}
-td:first-child,th:first-child{text-align:left}th{font-size:15px;font-weight:500;color:#436177}
-tr.pick{background:#ddf3eb;font-weight:700}td.bar{width:22%}i{background:#8ca6b6;height:13px;display:block}.pick i{background:#007268}
-#bits{display:flex;gap:7px;max-width:730px;margin:10px 0}#bits button{padding:5px;flex:1;font:20px/1.4 monospace}#bits span{display:block;font-size:14px}
-p{margin:8px 0}section{overflow:auto}footer{font-size:14px;margin-top:20px;border-top:1px solid #dde3e4;padding:12px 0}#rule{font-variant-numeric:tabular-nums}
-</style>
-<small>统计模型课程项目　/　离线实验结果</small>
-<h1>每条记录只能留一位，存什么？</h1>
-<nav id="tabs"></nav><p id="condition"></p>
-<h2 id="headline" aria-live="polite"></h2><section>
-<table><thead><tr><th>缓存规则</th><th>理论互信息</th><th>理想码长</th><th>实测码长</th><th>总字节</th><th>相对无缓存</th><th>节省率</th></tr></thead><tbody id="rows"></tbody></table>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>只留一位，该存什么？ · 统计模型课堂演示</title><style>*{box-sizing:border-box}
+:root{--blue:#123ed4;--ink:#101f42;--muted:#485c7b;--ice:#e8f1ff;--orange:#ff6a1a;--line:#cbd6e7;--bg:#f8faff}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08132d;color:var(--ink);font:32px/1.5 "Noto Sans CJK SC","Microsoft YaHei","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+#stage{position:absolute;top:0;left:0;transform-origin:0 0;width:1920px;height:1080px;background:var(--bg);overflow:hidden}
+section{position:absolute;inset:0;overflow:hidden;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .25s ease;padding:134px 105px 120px}
+section.active{visibility:visible;opacity:1;pointer-events:auto}
+header,footer{display:flex;align-items:center;position:absolute;z-index:2;left:102px;right:102px;justify-content:space-between}
+header{height:116px;top:0}footer{bottom:24px;height:77px}
+button,select{cursor:pointer;color:inherit;background:none;border:none;font:inherit;transition:background .17s,color .17s,transform .15s}
+button:disabled{cursor:default;opacity:.3}
+button:hover:not(:disabled){color:var(--blue);background:#d8e6ff}button:active:not(:disabled){transform:translateY(3px)}
+:focus-visible{outline:5px solid var(--orange);outline-offset:6px}
+svg{display:block;flex-shrink:0}
+.brand,.tools,.controls,.group,.row,.label,.seg,.statline{display:flex;align-items:center}
+.brand{gap:22px;font-size:27px;letter-spacing:2px;font-weight:800}
+.mark{display:grid;grid-template-columns:repeat(3,12px);gap:5px;transform:skewY(-10deg)}.mark i{width:12px;height:37px;background:var(--blue)}.mark i:nth-child(2){background:var(--orange);transform:translateY(-7px)}
+.brand span{font-weight:500;font-size:24px;letter-spacing:0;color:var(--muted);border-left:2px solid #bccbe2;padding-left:22px}
+.tools{gap:15px}.tools button,.controls button,.ghost{font-size:25px;padding:12px 19px;border-radius:12px;display:flex;gap:13px;align-items:center;font-weight:600}
+.tools button{background:#ffffffc9}.controls{gap:16px}.controls button{background:white;border:1.5px solid #bccce4;min-width:76px;justify-content:center;height:64px}.controls #next{background:var(--ink);color:white;border:0}.controls #next:hover{background:var(--blue)}
+.progress{display:flex;gap:9px;align-items:center}.progress button{height:60px;display:flex;align-items:center;padding:0}
+.progress button i{width:53px;height:7px;background:#c7d3e8;border-radius:3px}.progress button[aria-current=true] i{background:var(--blue);width:90px}.progress button:hover i{background:var(--orange)}
+#num{font:bold 25px monospace;margin-right:22px;letter-spacing:1px}
+#hint{font-size:23px;color:var(--muted);margin-right:14px}
+h1,h2,h3,p{margin:0}h1{font-size:135px;line-height:1.17;font-weight:900;letter-spacing:-6px}h2{font-size:69px;line-height:1.26;letter-spacing:-2px;font-weight:900}h3{font-size:36px;letter-spacing:-.6px}
+em{font-style:normal;color:var(--blue)}
+p{font-size:31px;line-height:1.65;color:var(--muted)}
+.lead{margin-top:20px;font-size:33px}
+.over{font:700 25px/1.35 "DejaVu Sans Mono",monospace;color:var(--blue);letter-spacing:3px;margin-bottom:24px}
+.hero{padding-top:207px;background:linear-gradient(100deg,#f6faff 5%,#e7f2ff 75%)}
+.hero img{position:absolute;right:0;top:0;height:1080px;width:1010px;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 12%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%)}
+.hero h1,.hero p,.hero .group{position:relative;z-index:1}.hero p{margin:42px 0 57px;font-size:38px;color:#344d73;letter-spacing:.8px}.hero .over{margin-bottom:40px}
+.primary{border-radius:16px;display:flex;align-items:center;gap:25px;padding:20px 40px;background:var(--blue);color:white;font-weight:700;font-size:31px}
+button.primary:hover{color:white;background:#092a9d}.group{gap:22px}.ghost{font-size:27px;color:#2a4168;border:1.5px solid #b2c1db;padding:19px 32px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:92px;align-items:center;margin-top:65px}
+.cap{font-size:26px;color:var(--muted);font-weight:500}
+.big{font:700 102px/1.25 "DejaVu Sans",sans-serif;letter-spacing:-5px;color:var(--blue)}
+.big small{font-size:38px;letter-spacing:0;margin-left:15px}
+.bitpad{display:flex;gap:21px;margin:38px 0 46px}
+.key{height:192px;width:193px;color:#264274;border-radius:33px;background:linear-gradient(145deg,#fff,#ecf1ff);box-shadow:inset 0 0 0 2px #bccfeb,0 10px 0 #c5d5f2,0 20px 24px #14347112;font:bold 98px "DejaVu Sans",sans-serif}
+.key[aria-pressed=true],.key[aria-pressed=true]:hover{background:linear-gradient(145deg,#3268ff,#0b2bc2);color:#fff;box-shadow:inset 0 0 0 2px #2253ff,0 10px 0 #001991,0 20px 26px #13369c2b}
+.key:hover:not(:disabled){transform:translateY(-5px)}
+.sums .row{border-bottom:2px solid var(--line);justify-content:space-between;min-height:137px;gap:16px}.sums .row b{font-size:37px;width:180px}.sums .row p{flex:1}.outbit{width:74px;height:76px;text-align:center;background:#dfe9fe;color:var(--blue);border-radius:16px;font:bold 52px/76px "DejaVu Sans",sans-serif}.outbit.on{background:var(--blue);color:white}
+.footline{position:absolute;bottom:145px;left:105px;right:105px;display:flex;align-items:center;gap:22px;font-size:31px;font-weight:600}
+.footline:before{content:"";width:16px;height:16px;background:var(--orange);transform:rotate(45deg);flex-shrink:0}
+.eq{font:italic 58px/1.5 Georgia,"Times New Roman",serif}.eq sub{font-size:60%}
+#curve{width:930px;height:422px}.slider{width:835px;margin-left:64px;accent-color:var(--blue);height:44px;cursor:pointer}
+.row{justify-content:space-between}.rule{height:2px;background:var(--line);margin:24px 0}
+.lightbox{border-radius:28px;background:#e8efff;padding:42px 54px}
+.digits{font:bold 92px/1.25 "DejaVu Sans Mono",monospace;letter-spacing:7px}
+.codec{display:grid;grid-template-columns:repeat(3,1fr);gap:70px;margin-top:70px}
+.codec article{position:relative;border-top:3px solid #9db4e4;padding-top:26px}.codec h3{margin-bottom:25px}.codec p{margin-top:20px;font-size:30px}
+.codec article+article:before{content:'›';position:absolute;left:-60px;color:#8da3c9;font-size:75px;top:72px}
+.codec button{color:var(--blue);font:inherit;letter-spacing:inherit;line-height:1.14;border-bottom:4px dashed var(--blue);padding:0 3px}
+.strip{display:flex;gap:8px;margin:25px 0}.strip i{height:45px;flex:1;background:#c8d8ff;border-radius:5px;transition:background .2s}.strip i.change{background:var(--orange)}
+#heat{display:grid;grid-template-columns:repeat(9,60px);gap:5px;align-items:center;width:max-content}.square{width:60px;height:50px;text-align:center;font:22px/50px monospace;border-radius:5px;color:var(--muted)}
+#steps{counter-reset:step}#steps article{position:relative;padding:19px 0 26px 92px;border-bottom:2px solid var(--line)}#steps article:before{counter-increment:step;content:'0'counter(step);position:absolute;left:0;top:22px;font:bold 42px monospace;color:var(--blue)}
+#steps p{font-size:29px;margin-top:7px}
+.seg{gap:12px}.seg button,.micro{font-size:28px;font-weight:600;padding:12px 26px;border:2px solid #becee8;border-radius:13px}
+.seg button[aria-pressed=true],.micro[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}
+.barline{display:grid;grid-template-columns:165px 1fr 172px;gap:18px;align-items:center;min-height:89px;font-size:32px}
+.barline i{display:block;height:46px;border-radius:0 8px 8px 0;background:#a3b8df;transition:width .3s ease-out}
+.barline b{text-align:right;font:600 32px "DejaVu Sans",sans-serif}
+.barline.chosen{color:var(--blue);font-weight:bold}.barline.chosen i{background:var(--blue)}
+#matrix{margin-top:18px}.readout{display:flex;align-items:baseline;gap:26px;margin-top:14px}
+#truth{display:flex;gap:12px;margin-top:26px}#truth button{flex:1;text-align:center;border-radius:13px;padding:10px 3px;background:#e2eafe;font:bold 45px/1.15 "DejaVu Sans",sans-serif}
+#truth button[aria-pressed=true]{background:var(--blue);color:white}
+#truth span{display:block;font:23px/1.55 monospace;opacity:.88;margin-bottom:7px}#truth button:hover{outline:3px solid var(--orange)}
+#choice{font-size:42px;font-weight:bold}#sceneInfo{margin-top:16px;font-size:30px}
+#rank{font-size:32px;line-height:1.65}#rank b{color:var(--blue)}
+#scores{display:grid;grid-template-columns:1.1fr 1fr 1fr;margin:28px 0;gap:16px}
+#scores b{display:block;font:700 43px/1.6 "DejaVu Sans",sans-serif}
+#metrics{font-size:26px;margin-top:14px}
+#end .split{grid-template-columns:1.2fr 1fr;gap:114px}
+#end .big{font-size:122px}
+#overlay{position:absolute;inset:0;background:#10245466;z-index:8;display:flex;justify-content:flex-end}#overlay[hidden]{display:none}
+aside{background:#fff;width:820px;height:100%;padding:85px 75px;box-shadow:-20px 0 80px #00206824;overflow:auto}
+aside h3{font-size:46px}aside .row{margin-bottom:30px}#menu button{display:flex;padding:23px 8px;width:100%;border-bottom:1px solid var(--line);font-weight:600;gap:25px;font-size:34px}#menu button b{color:var(--blue);font-family:monospace}#menu button[aria-current=true]{background:var(--ice)}
+#menu p{margin-top:30px}
+#stage:has(.hero.active) #hint{background:#e8f3ffe6;padding:7px 18px;border-radius:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+section:nth-child(7) .split{margin-top:20px!important;align-items:start}
+section:nth-child(7) .lightbox{padding:22px 44px}
+section:nth-child(7) #choice{font-size:60px!important;margin:8px 0 12px!important}
+section:nth-child(7) #truth{margin-top:18px}
+section:nth-child(7) .rule{margin:14px 0}
+section:nth-child(7) #scores{margin:16px 0}
+section:nth-child(7) #rank{font-size:26px}
+section:nth-child(7) #metrics{margin-top:5px}
+section:nth-child(7) #scenes{margin-top:20px!important}
+section:nth-child(7) .footline{bottom:120px!important}
+section:nth-child(6) .split{margin-top:50px!important}
+section:nth-child(6) .barline{min-height:81px}
+section:nth-child(3) .split{margin-top:40px!important}
+section:nth-child(3) .footline{bottom:128px}
+#detail{width:1660px;padding:48px 60px;border:0;border-radius:28px;background:white;color:var(--ink);margin:auto;font:30px/1.5 "Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+#detail::backdrop{background:#0b174888}
+#detail table{width:100%;margin:32px 0 23px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#detail td,#detail th{text-align:right;border-bottom:2px solid var(--line);padding:14px 20px}
+#detail tr[data-win=true]{color:white;background:var(--blue);font-weight:bold}
+#detail :is(td,th):first-child{text-align:left}
+#detail th{background:var(--ice);font-size:26px}
+#detail p{font-size:26px}#more{display:none}#stage:has(section:nth-child(6).active) #more,#stage:has(section:nth-child(7).active) #more{display:flex}
+#detail[open]{display:block;position:absolute;inset:0;z-index:20;max-width:unset;max-height:unset;box-shadow:0 0 0 3000px #17295180}
+</style></head>
+<body><div id="stage">
+<header><div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>统计模型<span id="chapter">一比特缓存</span></div>
+<div class="tools"><button id="more">数据表</button><button id="toc"><svg width="31" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h2m3 0h13M3 12h2m3 0h13M3 19h2m3 0h13"/></svg>目录</button><button id="full"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg><span>全屏</span></button></div></header>
+<dialog id="detail" aria-labelledby="dt"><div class="row"><h3 id="dt"></h3><button class="ghost" id="exitDetail">关闭</button></div>
+<table><thead><tr><th>规则</th><th>理论互信息</th><th>理想码长</th><th>有效码长</th><th>总字节</th><th>相对节省率</th></tr></thead><tbody id="allrows"></tbody></table>
+<p>蓝色行是训练选择。互信息和码长的单位为 bit/条。总字节包含帧头、末尾填充与规则通知。</p></dialog>
+<main>
+<section class="hero active" data-title="一比特缓存">
+<img src="__COVER__" alt="蓝色二进制键盘中，一枚橙色的 1 键升起">
+<div class="over">COURTADE–KUMAR　 /　 119</div>
+<h1>只留一位，<br><em>该存什么？</em></h1>
+<p>有限缓存下的信息保留与自适应增量压缩</p>
+<div class="group"><button class="primary" data-page="1">开始演示 <svg width="42" height="42" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M3 16h25m-11-11 11 11-11 11"/></svg></button><button class="ghost" data-page="6">直接做实验</button></div>
 </section>
-<small>互信息和码长均以 bit/条计。实测码长只计有效载荷，总字节另计帧头、填充与规则通知。绿色行表示训练集选出的规则。</small>
-<h2>试试其他摘要规则</h2>
-<p>上行是旧状态，下行是保留的一位。点击任意列切换输出，查看这条规则在 256 种可能中的表现。</p>
-<div id="bits"></div><div id="rule" aria-live="polite"></div>
-<button id="reset">恢复训练选择</button> <button id="invert">全部取反</button> <button id="first">只留第一位</button>
-<footer id="foot"></footer>
-<script>
-const data=__DATA__;
-const el=id=>document.getElementById(id);
-const explain={uniform:"三个旧位独立且等概率。",unequal:"三个旧位独立且等概率，第三位最稳定。",sparse:"三个旧位独立，各有 10% 的概率为 1。",shared:"三个旧位各有 90% 的概率与同一个随机状态一致，给定该状态时条件独立。"};
+<section data-title="缓存问题"><h2>三个开关，只能记住<em>一个答案</em></h2>
+<p class="lead">8,192 台设备共享 1 KiB 历史缓存。下一轮同步时，哪种记录方式最有用？</p>
+<div class="split" style="margin-top:98px"><article>
+<h3>上一轮的三个开关</h3><div class="bitpad" id="old"></div><p>点击任意开关，观察右侧三种摘要。</p></article>
+<article class="sums"><div class="row"><b>单坐标</b><p>第一位是否为 1？</p><span class="outbit"></span></div>
+<div class="row"><b>多数决</b><p>至少有两位是 1 吗？</p><span class="outbit"></span></div>
+<div class="row"><b>奇偶校验</b><p>1 的个数是奇数吗？</p><span class="outbit"></span></div></article></div>
+<div class="footline">互信息衡量知道摘要后，我们对下一轮完整状态的不确定性减少了多少。</div></section>
+<section data-title="数学上界"><h2>噪声越大，历史信息<em>还剩多少？</em></h2>
+<p class="lead">旧状态各位独立且等概率取 0 或 1，每位都以概率 p 独立翻转。</p>
+<div class="split" style="grid-template-columns:690px 1fr;gap:65px;margin-top:54px"><article>
+<h3>Courtade–Kumar 上界</h3><div class="eq" style="margin:23px 0 39px">I(f(X); Y) ≤ 1 − h<sub>2</sub>(p)</div>
+<p>保存任一固定坐标即可取到等号。</p><div class="readout"><div id="bound" class="big"></div></div><p class="cap" id="entropy"></p></article>
+<article><div class="row"><h3>单坐标保留的互信息</h3><button id="resetP" class="micro">重置为 10%</button></div><svg viewBox="0 0 930 422" id="curve" role="img" aria-label="最大互信息从 1 比特随噪声增加逐渐下降到 0"></svg>
+<input class="slider" aria-label="翻转概率（百分比）" id="noise" type="range" min="0" max="50" step="1" value="10"></article></div>
+<div class="footline">拖动滑块改变翻转率。当每位都有一半概率翻转时，旧状态还能提供信息吗？</div></section>
+<section data-title="无损编码"><h2>翻转标记也占一位，<em>省在哪里？</em></h2><p class="lead">发送端和接收端都记着上一轮的第一位 1。点击蓝色数字，让新首位翻转或保持不变。</p>
+<div class="codec"><article><h3>新状态</h3><div class="digits"><button id="flip" aria-label="切换新状态的首位">0</button>01</div><p>旧首位为 1</p></article><article><h3>待编码的符号</h3><div class="digits"><em id="xor">1</em>01</div><p id="enc"></p></article><article><h3>接收端恢复</h3><div class="digits" id="decoded">001</div><p id="dec"></p></article></div>
+<div style="margin-top:59px"><div class="row"><h3>20 条更新的翻转标记示例</h3><span>橙色代表发生翻转，蓝色代表没有变化</span></div><div class="strip" id="stream"></div></div>
+<div class="footline">翻转率为 10% 时，批量算术编码的理想平均码长约为 2 + 0.469 = 2.469 bit/条。</div></section>
+<section data-title="训练与选策"><h2>在丢弃旧数据前，先选好<em>摘要规则</em></h2>
+<p class="lead">每条旧记录有 8 种取值，每种都能输出 0 或 1，因此可以穷举 2⁸ = 256 种规则。</p>
+<div class="split" style="grid-template-columns:700px 1fr;margin-top:52px">
+<article><div class="cap" id="heatTitle"></div><div id="heat" style="margin-top:10px"></div><p class="cap" style="margin-top:16px">行是旧状态，列是新状态。颜色越深，出现次数越多。</p></article>
+<article id="steps"><article><h3>统计历史频数</h3><p>每对新旧记录都让左表的一个格子加一。</p></article><article><h3>按互信息选择摘要</h3><p>把输出相同的行合并，得到两组新状态频数。选择最能降低不确定性的规则。</p></article><article><h3>双方保留相同的一位</h3><p>先锁定规则，再接收更新。测试数据只用于比较码长和核对恢复结果。</p></article></article>
+</div></section>
+<section data-title="传输实测"><h2 id="headline"></h2><p class="lead" id="subtitle"></p>
+<div class="split" style="grid-template-columns:1.48fr 1fr;gap:105px;margin-top:76px">
+<article><div class="row"><h3>实测传输量</h3><span class="cap">单位为字节，越短越好</span></div><div id="matrix"></div></article>
+<article class="lightbox"><h3 id="gainName"></h3><div class="big" id="gain" style="margin:20px 0"></div><p id="comparison"></p><div class="rule"></div><p>所有方案均逐条解码，<br><b>恢复错误为 0 条。</b></p></article></div>
+<div class="footline">总字节包含有效载荷、末尾填充、77 字节帧头，以及缓存方案额外的 1 字节规则通知。</div></section>
+<section data-title="交互实验"><h2>换一种分布，<em>最优规则会变吗？</em></h2>
+<div class="seg" id="scenes" style="margin:36px 0 0"></div><p id="sceneInfo"></p>
+<div class="split" style="grid-template-columns:710px 1fr;gap:77px;margin-top:46px">
+<article><h3>训练选中的规则</h3><div id="choice" style="color:var(--blue);font-size:75px;margin:19px 0 24px"></div>
+<div id="bench"></div><div id="metrics" class="cap"></div>
+</article><article class="lightbox"><h3>改写真值表，比较互信息</h3>
+<div id="truth"></div><div id="scores"></div><div class="seg"><button id="first">只留第一位</button><button id="invert">全部取反</button><button id="reset">恢复训练选择</button></div>
+<div class="rule"></div><div id="rank" aria-live="polite"></div></article></div>
+<div class="footline" style="bottom:130px;font-size:27px">点击真值表改写规则。左侧保留实测值，右侧按理论互信息排名。</div>
+</section>
+<section data-title="适用边界" id="end"><h2>小批次也值得<em>压缩吗？</em></h2>
+<p class="lead">回到网关的例子。切换每批记录数，把帧头和规则通知都算进去。</p>
+<div class="split" style="margin-top:103px"><article><div class="seg" id="batch"></div><div style="margin:56px 0 12px" id="costBars"></div><p id="costText" class="cap"></p></article>
+<article><h3 id="deltaLabel">与三位直接打包相比</h3><div class="big" id="delta" style="margin:16px 0 30px"></div><p id="conclusion"></p></article></div>
+<div class="footline">互信息帮助选择缓存内容，实际收益还取决于样本量和批次大小。</div></section>
+</main>
+<footer><nav id="progress" class="progress" aria-label="按页跳转"><span id="num"></span></nav><div class="controls"><span id="hint">方向键翻页　F 全屏</span><button aria-label="上一页" id="prev">←</button><button aria-label="下一页" id="next">→</button></div></footer>
+<div id="overlay" hidden><aside role="dialog" aria-modal="true" aria-label="演示目录"><div class="row"><h3>演示目录</h3><button class="ghost" id="close">关闭</button></div><nav id="menu"></nav><p class="cap">数字键 1–8 跳页，Esc 关闭目录。</p></aside></div>
+</div><script>
+const data=__DATA__, batch=__BATCH__;
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),bin=i=>i.toString(2).padStart(3,'0'),pc=v=>(100*v).toFixed(2)+'%',pad=i=>String(i).padStart(2,'0');
+const pages=[...document.querySelectorAll('section')];let at=0;
+function fit(){let k=Math.min(innerWidth/1920,innerHeight/1080);$('stage').style.transform='translate('+(innerWidth-1920*k)/2+'px,'+(innerHeight-1080*k)/2+'px) scale('+k+')'}
+addEventListener('resize',fit);fit();
+function btn(parent,label,act){let b=document.createElement('button');b.innerHTML=label;b.onclick=act;$(parent).appendChild(b);return b}
+function select(id,i,attr='aria-pressed'){[...$(id).querySelectorAll('button')].forEach((b,j)=>b.setAttribute(attr,String(i===j)))}
+pages.forEach((p,i)=>{const n=p.dataset.title;btn('menu','<b>'+pad(i+1)+'</b>'+n,()=>go(i));let b=btn('progress','<i></i>',()=>go(i));b.title=n;b.setAttribute('aria-label','第'+(i+1)+'页 '+n)});
+function panel(on){$('overlay').hidden=!on;document.querySelectorAll('header,footer,main').forEach(e=>e.inert=on);(on?$('close'):$('toc')).focus()}
+function go(i){if(!$('overlay').hidden)panel(false);at=Math.max(0,Math.min(pages.length-1,i));pages.forEach((p,j)=>{p.classList.toggle('active',at===j);p.inert=at!==j});
+$('chapter').textContent=pages[at].dataset.title;$('num').textContent=pad(at+1)+' / 08';select('menu',at,'aria-current');select('progress',at,'aria-current');$('prev').disabled=!at;$('next').textContent=at===7?'回到封面':'→';$('next').setAttribute('aria-label',at===7?'回到封面':'下一页');location.hash=String(at+1)}
+$('prev').onclick=()=>go(at-1);$('next').onclick=()=>go(at===7?0:at+1);$('toc').onclick=()=>panel(true);$('close').onclick=()=>panel(false);$('overlay').onclick=e=>{if(e.target===$('overlay'))panel(false)};
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('hint').textContent='请用浏览器的全屏模式'}};
+document.onfullscreenchange=()=>{$('full').querySelector('span').textContent=document.fullscreenElement?'退出全屏':'全屏';fit()};
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(+b.dataset.page));
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;let k=e.key;
+if($('detail').open){if(k==='Escape')$('exitDetail').click();return}
+if(!$('overlay').hidden){if(k==='Escape')panel(false);else if(/^[1-8]$/.test(k))go(+k-1);return}
+if(e.target.type==='range'&&['ArrowRight','ArrowLeft','Home','End'].includes(k))return;
+if(k==='ArrowRight'||k==='PageDown'||(k===' '&&e.target.tagName!=='BUTTON')){e.preventDefault();go(at+1)}
+else if(k==='ArrowLeft'||k==='PageUp')go(at-1);else if(/^[1-8]$/.test(k))go(+k-1);else if(k==='Home')go(0);else if(k==='End')go(7);else if(k.toLowerCase()==='f')$('full').click();else if(k.toLowerCase()==='m')panel(true)});
+let sx;addEventListener('touchstart',e=>{sx=e.target.closest('button,input')?null:e.touches[0].clientX},{passive:true});addEventListener('touchend',e=>{if(sx!=null&&$('overlay').hidden&&!$('detail').open){let d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>70)go(at-Math.sign(d))}},{passive:true});
+let bits=[1,0,0];bits.forEach((_,i)=>{const b=btn('old','',()=>{bits[i]^=1;redraw()});b.className='key';b.setAttribute('aria-label','切换第'+(i+1)+'位')});
+function redraw(){[...$('old').children].forEach((b,i)=>{b.textContent=bits[i];b.setAttribute('aria-pressed',String(!!bits[i]))});let n=bits.reduce((a,b)=>a+b,0);document.querySelectorAll('.outbit').forEach((s,i)=>{s.textContent=[bits[0],+(n>1),n%2][i];s.classList.toggle('on',s.textContent==='1')})}redraw();
+const H=p=>p?(-p*Math.log2(p)-(1-p)*Math.log2(1-p)):0;
+function plot(){let p=+$('noise').value/100,x=64+1670*p,y=36+320*H(p),chart='';
+for(let i=0;i<=4;i++){let y=36+80*i;chart+='<path d="M64 '+y+'H899" stroke="#c7d6eb" stroke-width="2"/><text x="53" y="'+(y+8)+'" text-anchor="end">'+(1-i/4)+'</text>'}
+for(let i=0;i<=5;i++)chart+='<text x="'+(64+167*i)+'" y="402" text-anchor="middle">'+i*10+'%</text>';
+const coords=Array.from({length:201},(_,i)=>[64+i*835/200,36+320*H(i/400)].join(',')).join(' ');
+$('curve').innerHTML='<g fill="#425575" font-size="23">'+chart+'</g><polygon points="64,356 '+coords+'" fill="#1647ff12"/><polyline points="'+coords+'" fill="none" stroke="#1243d8" stroke-width="8"/><path stroke="#e65511" stroke-width="3" stroke-dasharray="8 7" d="M'+x+' '+y+'V356"/><circle cx="'+x+'" cy="'+y+'" r="14" stroke="white" stroke-width="5" fill="#ff6715"/>';
+$('bound').innerHTML=(1-H(p)).toFixed(3)+'<small>bit</small>';$('entropy').textContent='翻转率 '+$('noise').value+'%　　二元熵 '+H(p).toFixed(3)+' bit'}
+$('noise').oninput=plot;$('resetP').onclick=()=>{$('noise').value=10;plot()};plot();
+function flip(v){$('flip').textContent=v;$('xor').textContent=1-v;$('decoded').innerHTML='<em>'+v+'</em>01';$('enc').textContent='1 XOR '+v+' = '+(1-v);$('dec').textContent='1 XOR '+(1-v)+' = '+v}
+$('flip').onclick=()=>flip(1-Number($('flip').textContent));flip(0);
+$('stream').innerHTML=Array.from({length:20},(_,i)=>'<i class="'+([4,16].includes(i)?'change':'')+'"></i>').join('');
+const init=data.find(d=>d.scene==='uniform')||data[0],max=Math.max(...init.counts.flat());
+$('heatTitle').textContent=init.title+'　 /　 '+fmt(init.train)+' 对训练样本';
+for(let i=-1;i<8;i++)for(let j=-1;j<8;j++){let b=document.createElement('div');b.className='square';if(i<0||j<0)b.textContent=i===j?'':bin(Math.max(i,j));else{let n=init.counts[i][j];b.style.background='rgba(18,62,212,'+(.06+.94*Math.sqrt(n/max))+')';b.title=bin(i)+' / '+bin(j)+'　'+fmt(n)+' 对';b.setAttribute('aria-label',b.title)}$('heat').append(b)}
+function bar(label,value,max,on){return '<div class="barline '+(on?'chosen':'')+'"><span>'+label+'</span><div><i style="width:'+value/max*100+'%"></i></div><b>'+fmt(value)+'</b></div>'}
+const selected=d=>d.results.find(r=>r.mask===d.chosen),best=selected(init),base=init.results[0];
+const maj=init.results.find(r=>r.mask===232);
+$('headline').innerHTML=best.total_bytes<maj.total_bytes?'选中的'+best.strategy+'比多数决<em>少传 '+fmt(maj.total_bytes-best.total_bytes)+' 字节</em>':'不同缓存规则的<em>实测传输量</em>';
+$('subtitle').textContent=init.title+'模型，'+fmt(init.count)+' 条测试记录。所有规则都使用同一批更新和同一套算术编码器。';
+const subset=init.results.filter(r=>[0,232,150,254,init.chosen].includes(r.mask)).sort((a,b)=>b.total_bytes-a.total_bytes);
+$('matrix').innerHTML=subset.map(r=>bar(r.strategy,r.total_bytes,subset[0].total_bytes,r.mask===init.chosen)).join('');
+$('gainName').textContent=best.strategy+'相对无缓存'+(best.gain>=0?'节省':'多传');$('gain').textContent=pc(Math.abs(best.gain));
+$('comparison').textContent='从 '+fmt(base.total_bytes)+' 字节变为 '+fmt(best.total_bytes)+' 字节。';
 let state,mask;
-const num=n=>n.toLocaleString('en-US'), percent=v=>(100*v).toFixed(2)+'%';
-function edit(m){
- mask=m;
- el('bits').replaceChildren();
- for(let x=0;x<8;x++){
-  const b=document.createElement('button'),v=(mask>>x)&1;
-  b.innerHTML='<span>'+x.toString(2).padStart(3,'0')+'</span>'+v;
-  b.setAttribute('aria-pressed',String(!!v)); b.onclick=()=>edit(mask^(1<<x));el('bits').append(b);
- }
- const a=state.ranking.find(r=>r[0]===mask), rank=1+state.ranking.filter(r=>r[3]>a[3]+1e-12).length;
- el('rule').innerHTML='<p><strong>'+a[1]+'</strong>（掩码 '+mask+'）　训练互信息 '+a[2].toFixed(4)+'　理论互信息 '+a[3].toFixed(4)+' bit　理论排名 '+rank+' / 256</p>';
-}
-function load(d){
- state=d;
- [...el('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(data[i]===d)));
- el('condition').textContent=explain[d.scene]+' 翻转率依次为 '+d.noise.map(x=>+(100*x).toFixed(4)+'%').join('、')+'。';
- const best=d.results.find(r=>r.mask===d.chosen);
- el('headline').innerHTML='训练选中 <strong>'+d.choice+'</strong>，测试传输量'+(best.gain>=0?'减少':'增加')+' <strong>'+percent(Math.abs(best.gain))+'</strong>，所有方案均无损恢复';
- const scale=Math.max(.01,...d.results.map(r=>r.gain));
- el('rows').innerHTML=d.results.map(r=>'<tr class="'+(r===best?'pick':'')+'"><td>'+r.strategy+'</td><td>'+r.information.toFixed(4)+'</td><td>'+r.ideal.toFixed(4)+'</td><td>'+(r.bits/d.count).toFixed(4)+'</td><td>'+num(r.total_bytes)+'</td><td class="bar"><i style="width:'+100*Math.max(0,r.gain)/scale+'%"></i></td><td>'+percent(r.gain)+'</td></tr>').join('');
- el('foot').textContent='合成数据　训练 '+num(d.train)+' 对，测试 '+num(d.count)+' 对，种子 '+d.seed+' 和 '+(d.seed+1)+'。上表来自实际编码。下方交互查询已计算的真值表，不会改动上表。';
- edit(d.chosen);
-}
-data.forEach(d=>{const b=document.createElement('button');b.textContent=d.title;b.onclick=()=>load(d);el('tabs').append(b)});
-el('reset').onclick=()=>edit(state.chosen);el('invert').onclick=()=>edit(mask^255);el('first').onclick=()=>edit(240);load(data[0]);
-</script></html>
+function edit(m){mask=m;const row=state.ranking.find(r=>r[0]===m),rank=1+state.ranking.filter(r=>r[3]>row[3]+1e-12).length;
+[...$('truth').children].forEach((b,i)=>{let v=(m>>i)&1;b.innerHTML='<span>'+bin(i)+'</span>'+v;b.setAttribute('aria-pressed',String(!!v))});
+$('scores').innerHTML=['训练值 (bit)','理论值 (bit)','理论排名'].map((v,i)=>'<div class="cap">'+v+'<b>'+[row[2].toFixed(4),row[3].toFixed(4),rank+'/256'][i]+'</b></div>').join('');
+$('rank').innerHTML='当前为 <b>'+row[1]+'</b>，'+(rank===1?'达到理论最优。':'比最优少 '+(Math.max(...state.ranking.map(r=>r[3]))-row[3]).toFixed(4)+' bit。')}
+for(let i=0;i<8;i++)btn('truth','',()=>edit(mask^(1<<i)));
+function scene(i){select('scenes',i);state=data[i];let d=state,r=selected(d);$('choice').textContent=r.strategy;
+$('sceneInfo').textContent=({uniform:'旧位相互独立，0 和 1 等概率出现。',unequal:'旧位独立均匀，第三位最稳定。',sparse:'每个旧位有 10% 的概率出现异常，三位独立。',shared:'三位受同一环境影响，各有九成概率与共同状态一致。'})[d.scene]+'翻转率依次为 '+d.noise.map(x=>+(100*x).toFixed(5)+'%').join('、')+'。';
+$('bench').innerHTML='<p>传输总量 <b>'+fmt(r.total_bytes)+' 字节</b></p><p>相对无缓存'+(r.gain>=0?'节省':'多传')+' <b>'+pc(Math.abs(r.gain))+'</b></p><div class="rule"></div><p>理想平均码长　'+r.ideal.toFixed(4)+' bit/条</p><p>实测有效码长　'+(r.bits/d.count).toFixed(4)+' bit/条</p>';
+$('metrics').textContent='合成数据　训练 '+fmt(d.train)+' 对，测试 '+fmt(d.count)+' 对';edit(d.chosen)}
+data.forEach((d,i)=>btn('scenes',d.title,()=>scene(i)));$('reset').onclick=()=>edit(state.chosen);$('invert').onclick=()=>edit(255-mask);$('first').onclick=()=>edit(240);
+scene(Math.max(0,data.findIndex(d=>d.scene==='sparse')));
+function size(i){select('batch',i);let {n,raw_bytes:a,total_bytes:b}=batch[i],mx=Math.max(a,b);$('costBars').innerHTML=bar('直接打包',a,mx,false)+bar('自适应',b,mx,true);$('delta').innerHTML=(a>b?'少':'多')+fmt(Math.abs(a-b))+'<small>字节</small>';$('costText').textContent='固定对照实验　独立均匀，翻转率 10%，每批 '+fmt(n)+' 条';$('conclusion').textContent=a>b?'每端缓存 '+fmt(Math.ceil(n/8))+' 字节历史摘要。批量节省的位数已足以抵消固定开销。':'即使每条记录平均能省下一些比特，整批收益仍然不够支付固定开销。'}
+batch.forEach((row,i)=>btn('batch',fmt(row.n),()=>size(i)));size(2);
+$('more').onclick=()=>{
+ const d=at===6?state:init;
+ $('dt').textContent=d.title+'　/　'+fmt(d.count)+' 条测试记录';
+ $('allrows').innerHTML=d.results.map(r=>'<tr data-win="'+(r.mask===d.chosen)+'"><td>'+r.strategy+'</td><td>'+r.information.toFixed(4)+'</td><td>'+r.ideal.toFixed(4)+'</td><td>'+(r.bits/d.count).toFixed(4)+'</td><td>'+fmt(r.total_bytes)+'</td><td>'+pc(r.gain)+'</td></tr>').join('');
+ $('detail').show();document.querySelectorAll('header,main,footer').forEach(e=>e.inert=true);$('exitDetail').focus()
+};
+$('exitDetail').onclick=()=>{$('detail').close();document.querySelectorAll('header,main,footer').forEach(e=>e.inert=false);$('more').focus()};
+function hash(){const s=Number(location.hash.slice(1));go(Number.isInteger(s)&&s>0&&s<=8?s-1:0)}hash();addEventListener('hashchange',hash);
+</script></body></html>

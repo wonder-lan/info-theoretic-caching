@@ -1,5 +1,6 @@
 """命令行入口。默认复现实验并导出本地演示页。"""
 import argparse
+import base64
 import csv
 import json
 from pathlib import Path
@@ -51,6 +52,21 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+def render_demo(directory, payload):
+    """生成可直接通过 file:// 打开的单文件，不依赖网络和同目录的数据。"""
+    cover = base64.b64encode((ROOT/'cover.png').read_bytes()).decode('ascii')
+    template = (ROOT/'demo.html.in').read_text(encoding='utf-8')
+    if not (ROOT/'results'/'batch.csv').exists():
+        from sensitivity import main as build_reference
+        build_reference()
+    with (ROOT/'results'/'batch.csv').open(encoding='utf-8-sig', newline='') as fp:
+        batch = [{k: int(row[k]) for k in ('n','raw_bytes','total_bytes')}
+                 for row in csv.DictReader(fp)]
+    page = template.replace('__DATA__', payload).replace('__BATCH__', json.dumps(batch))
+    page = page.replace('__COVER__', 'data:image/png;base64,' + cover)
+    (directory/'demo.html').write_text(page, encoding='utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser(description='一比特摘要的互信息与无损压缩实验')
     parser.add_argument('--scene', choices=['all', *SCENES], default='all')
@@ -81,8 +97,7 @@ def main():
     write_csv(args.out/'ranking.csv', ranking)
     payload = json.dumps(records, ensure_ascii=False, indent=1)
     (args.out/'data.json').write_text(payload, encoding='utf-8')
-    template = (ROOT/'demo.html.in').read_text(encoding='utf-8')
-    (args.out/'demo.html').write_text(template.replace('__DATA__', payload), encoding='utf-8')
+    render_demo(args.out, payload)
     print('\n全部记录无损恢复。浏览器可直接打开', args.out/'demo.html')
 
 
